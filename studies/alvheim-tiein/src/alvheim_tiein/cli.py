@@ -1679,6 +1679,73 @@ def cmd_export_reference(args: argparse.Namespace, settings: Settings, paths: Pa
     return 0
 
 
+def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths) -> int:
+    import shutil
+
+    from alvheim_tiein import results_view as rv
+    from alvheim_tiein.optimise import runner as rn
+
+    scope = _scope(args, settings, paths, required=True)
+    project = scope.project
+    assert project is not None
+    out = scope.paths.root / "results-view"
+    names = args.study or rn.study_names(scope.paths)
+    if not names:
+        raise ProjectError("the project has no studies")
+    periods = out / "periods.csv"
+    extra = ["periods.csv"] if periods.exists() else []
+    studies: list[rv.StudyRuns] = []
+    for name in names:
+        sp = rn.StudyPaths(scope.paths, name)
+        state = rn.load_state(sp.state)
+        if state is None:
+            print(f"{name}: not started, skipped")
+            continue
+        ref = out / f"ref-{name}"
+        cmd_export_reference(
+            argparse.Namespace(
+                project=args.project, out=str(ref), study=name, offline=args.offline, adhoc=False
+            ),
+            settings,
+            paths,
+        )
+        run = rv.StudyRuns(name, state.spec.scheme, state.evaluations)
+        studies.append(run)
+        files = [f"ref-{name}/{f}" for f in rv.REFERENCE_FILES] + extra
+        m = rv.manifest(
+            name,
+            [run],
+            results_dir=scope.paths.results,
+            out_dir=out,
+            files=files,
+            asset=project.asset,
+        )
+        rv.write_manifest(out / f"{name}.study.json", m)
+        print(f"{name}: {len(m['cases'])} runs")
+    if len(studies) > 1:
+        both = out / "ref-all"
+        both.mkdir(parents=True, exist_ok=True)
+        rv.merge_csv(
+            [out / f"ref-{s.name}" / "bookings.csv" for s in studies], both / "bookings.csv"
+        )
+        for f in ("booking_members.csv", "facility_limits.csv"):
+            shutil.copyfile(out / f"ref-{studies[0].name}" / f, both / f)
+        m = rv.manifest(
+            args.name or f"{scope.slug}: all studies",
+            studies,
+            results_dir=scope.paths.results,
+            out_dir=out,
+            files=[f"ref-all/{f}" for f in rv.REFERENCE_FILES] + extra,
+            asset=project.asset,
+        )
+        rv.write_manifest(out / "all.study.json", m)
+        print(f"all: {len(m['cases'])} runs")
+    print(
+        f"wrote {out}; open it with RESULTS_LOCAL_DIR={scope.paths.root} on the frontend dev server"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tiein", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -1921,6 +1988,17 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--study", help="add the booking plans of this study's runs (case = task id)")
     s.add_argument("--offline", action="store_true", help="use cached model data only")
     s.set_defaults(fn=cmd_export_reference)
+    s = scoped(
+        sub.add_parser(
+            "results-view",
+            help="manifests for the Results page's local folder: cached runs per study and all",
+        ),
+        adhoc=False,
+    )
+    s.add_argument("--study", action="append", help="default: every started study")
+    s.add_argument("--name", help="title of the combined view")
+    s.add_argument("--offline", action="store_true", help="use cached model data only")
+    s.set_defaults(fn=cmd_results_view)
     return p
 
 
