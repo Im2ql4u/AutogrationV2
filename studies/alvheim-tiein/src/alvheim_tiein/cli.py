@@ -1679,6 +1679,49 @@ def cmd_export_reference(args: argparse.Namespace, settings: Settings, paths: Pa
     return 0
 
 
+def _write_run_inputs(state, sp, scope, ref: Path, offline: bool, ws) -> None:  # type: ignore[no-untyped-def]
+    """``applied_bookings.csv`` (each completed monthly run's tracked group limits) and
+    ``changes.csv`` (every input cell each run changed) into ``ref``."""
+    from alvheim_tiein import levers as lv
+    from alvheim_tiein import mhgrid, report
+    from alvheim_tiein import results_view as rv
+    from alvheim_tiein.optimise import runner as rn
+    from alvheim_tiein.optimise import study as st
+
+    project = scope.project
+    api = None if offline else AutogrationClient.from_env(scope.settings)
+    try:
+        payload = report.dataobject_tables(ws, project.model_id, api)
+    finally:
+        if api is not None:
+            api.close()
+    tables = lv.ModelTables(payload)
+    limits = lv.fpso_limits(tables)
+    plans = rn.load_plans(state.spec, sp.plans)
+    monthly = state.spec.fidelity.steps("monthly")
+    stepped = set(mhgrid.step_columns(tables))
+    applied: list[pd.DataFrame] = []
+    changes: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for ev in state.evaluations:
+        if ev.fidelity != "monthly" or ev.task_status != "Completed" or not ev.task_id:
+            continue
+        if ev.task_id in seen:
+            continue
+        seen.add(ev.task_id)
+        steps_csv = scope.paths.root / "steps" / f"{ev.task_id}.csv"
+        if steps_csv.exists():
+            steps = pd.read_csv(steps_csv, parse_dates=["time"])
+            applied.append(rv.applied_bookings(steps, ev.task_id))
+        cells = st.evaluation_cells(state.spec, ev, tables, plans=plans, limits=limits)
+        changes.extend(rv.cell_changes(cells, tables, monthly, stepped, ev.task_id))
+    if applied:
+        pd.concat(applied, ignore_index=True).to_csv(ref / "applied_bookings.csv", index=False)
+    pd.DataFrame(changes, columns=["case", "object", "property", "item", "base", "value"]).to_csv(
+        ref / "changes.csv", index=False
+    )
+
+
 def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths) -> int:
     import shutil
 
@@ -1715,6 +1758,8 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
             src = paths.workspace.reference_dir(scope.paths) / f
             if src.exists():
                 shutil.copyfile(src, ref / f)
+        # What each run changed and the bookings it applied, for the page.
+        _write_run_inputs(state, sp, scope, ref, args.offline, paths.workspace)
         run = rv.StudyRuns(name, state.spec.scheme, state.evaluations)
         studies.append(run)
         files = [f"ref-{name}/{f}" for f in rv.REFERENCE_FILES if (ref / f).exists()] + extra
@@ -1742,6 +1787,8 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
             "economics.yaml",
         ):
             shutil.copyfile(out / f"ref-{studies[0].name}" / f, both / f)
+        for f in ("applied_bookings.csv", "changes.csv"):
+            rv.merge_csv([out / f"ref-{s.name}" / f for s in studies], both / f)
         m = rv.manifest(
             args.name or f"{scope.slug}: all studies",
             studies,

@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from alvheim_tiein.optimise.study import Evaluation
 
 COMPLETED = "Completed"
@@ -27,6 +29,8 @@ REFERENCE_FILES = (
     "facility_limits.csv",
     "licence_shares.csv",
     "economics.yaml",
+    "applied_bookings.csv",
+    "changes.csv",
 )
 
 
@@ -126,6 +130,76 @@ def _relative(path: Path, start: Path) -> str:
     import os
 
     return Path(os.path.relpath(path, start)).as_posix()
+
+
+def applied_bookings(steps: pd.DataFrame, task_id: str) -> pd.DataFrame:
+    """The group limits a run applied (its tracked steps), as booking change points for
+    the page: ``group, period, phase, booked_sm3d, case`` with ``case`` the task id. An
+    unset limit (empty value) ends the booking."""
+    from alvheim_tiein import bookings as bk
+
+    booked = bk.booked_from_steps(steps)
+    rows: list[dict[str, Any]] = []
+    for (group, phase), g in booked.sort_values("period").groupby(["group", "phase"]):
+        prev: float | None = None
+        first = True
+        for r in g.itertuples(index=False):
+            v = None if pd.isna(r.booked_sm3d) else round(float(r.booked_sm3d), 3)
+            if not first and v == prev:
+                continue
+            if first and v is None:
+                continue
+            rows.append(
+                {
+                    "group": group,
+                    "period": pd.Timestamp(r.period).strftime("%Y-%m-%d"),
+                    "phase": phase,
+                    "booked_sm3d": "" if v is None else v,
+                    "case": task_id,
+                }
+            )
+            prev, first = v, False
+    return pd.DataFrame(rows, columns=["group", "period", "phase", "booked_sm3d", "case"])
+
+
+LABEL_COLUMNS = ("Well", "Booking", "Group", "Name")
+
+
+def cell_changes(
+    cells: Iterable[Mapping[str, Any]],
+    tables: Any,
+    steps: list[pd.Timestamp],
+    step_columns: set[tuple[str, str]],
+    task_id: str,
+) -> list[dict[str, Any]]:
+    """Every input cell a run changed: ``case, object, property, item, base, value``.
+    ``item`` names the row: the table's well or group, else the month a step-indexed
+    row stands for, else the row number. Cells equal to the model's are left out."""
+    out = []
+    for c in cells:
+        alias, column, row = str(c["object_alias"]), str(c["table_name"]), int(c["index"])
+        value = float(c["values"][0])
+        base = tables.value(alias, column, row) if tables.has(alias) else float("nan")
+        if not pd.isna(base) and abs(base - value) <= 1e-9 * max(1.0, abs(base)):
+            continue
+        item = f"row {row}"
+        cols = tables.columns(alias) if tables.has(alias) else {}
+        label = next((k for k in LABEL_COLUMNS if k in cols), None)
+        if label and row < len(cols[label]) and cols[label][row] not in (None, ""):
+            item = str(cols[label][row])
+        elif (alias, column) in step_columns and row < len(steps):
+            item = steps[row].strftime("%Y-%m")
+        out.append(
+            {
+                "case": task_id,
+                "object": alias,
+                "property": column,
+                "item": item,
+                "base": "" if pd.isna(base) else round(base, 6),
+                "value": round(value, 6),
+            }
+        )
+    return out
 
 
 def merge_csv(sources: Iterable[Path], target: Path) -> None:
