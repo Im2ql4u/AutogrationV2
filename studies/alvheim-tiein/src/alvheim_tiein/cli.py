@@ -1709,9 +1709,13 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
             settings,
             paths,
         )
+        # Which field and licence each well is in, for the by-owner view.
+        entities = paths.workspace.reference_dir(scope.paths) / "entities.csv"
+        if entities.exists():
+            shutil.copyfile(entities, ref / "entities.csv")
         run = rv.StudyRuns(name, state.spec.scheme, state.evaluations)
         studies.append(run)
-        files = [f"ref-{name}/{f}" for f in rv.REFERENCE_FILES] + extra
+        files = [f"ref-{name}/{f}" for f in rv.REFERENCE_FILES if (ref / f).exists()] + extra
         m = rv.manifest(
             name,
             [run],
@@ -1728,14 +1732,19 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
         rv.merge_csv(
             [out / f"ref-{s.name}" / "bookings.csv" for s in studies], both / "bookings.csv"
         )
-        for f in ("booking_members.csv", "facility_limits.csv"):
+        for f in (
+            "entities.csv",
+            "booking_members.csv",
+            "facility_limits.csv",
+            "licence_shares.csv",
+        ):
             shutil.copyfile(out / f"ref-{studies[0].name}" / f, both / f)
         m = rv.manifest(
             args.name or f"{scope.slug}: all studies",
             studies,
             results_dir=scope.paths.results,
             out_dir=out,
-            files=[f"ref-all/{f}" for f in rv.REFERENCE_FILES] + extra,
+            files=[f"ref-all/{f}" for f in rv.REFERENCE_FILES if (both / f).exists()] + extra,
             asset=project.asset,
         )
         rv.write_manifest(out / "all.study.json", m)

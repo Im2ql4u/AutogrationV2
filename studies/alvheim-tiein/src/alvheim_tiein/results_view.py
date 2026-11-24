@@ -20,7 +20,13 @@ from alvheim_tiein.optimise.study import Evaluation
 COMPLETED = "Completed"
 
 #: The export-reference files the page reads as study data.
-REFERENCE_FILES = ("booking_members.csv", "bookings.csv", "facility_limits.csv")
+REFERENCE_FILES = (
+    "entities.csv",
+    "booking_members.csv",
+    "bookings.csv",
+    "facility_limits.csv",
+    "licence_shares.csv",
+)
 
 
 @dataclass(frozen=True)
