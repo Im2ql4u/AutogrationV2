@@ -1681,7 +1681,8 @@ def cmd_export_reference(args: argparse.Namespace, settings: Settings, paths: Pa
 
 def _write_run_inputs(state, sp, scope, ref: Path, offline: bool, ws) -> None:  # type: ignore[no-untyped-def]
     """``applied_bookings.csv`` (each completed monthly run's tracked group limits) and
-    ``changes.csv`` (every input cell each run changed) into ``ref``."""
+    ``changes.csv`` (every input cell each run changed) and ``settlement_basis.csv``
+    (each scored run's booked capacity per licence) into ``ref``."""
     from alvheim_tiein import levers as lv
     from alvheim_tiein import mhgrid, report
     from alvheim_tiein import results_view as rv
@@ -1702,6 +1703,7 @@ def _write_run_inputs(state, sp, scope, ref: Path, offline: bool, ws) -> None:  
     stepped = set(mhgrid.step_columns(tables))
     applied: list[pd.DataFrame] = []
     changes: list[dict[str, Any]] = []
+    basis: list[dict[str, Any]] = []
     seen: set[str] = set()
     for ev in state.evaluations:
         if ev.fidelity != "monthly" or ev.task_status != "Completed" or not ev.task_id:
@@ -1713,12 +1715,21 @@ def _write_run_inputs(state, sp, scope, ref: Path, offline: bool, ws) -> None:  
         if steps_csv.exists():
             steps = pd.read_csv(steps_csv, parse_dates=["time"])
             applied.append(rv.applied_bookings(steps, ev.task_id))
+        if ev.score is not None:
+            basis.extend(
+                {"case": ev.task_id, "license": lic, "basis": round(float(v), 3)}
+                for lic, v in ev.score.booked_capacity.items()
+            )
         cells = st.evaluation_cells(state.spec, ev, tables, plans=plans, limits=limits)
         changes.extend(rv.cell_changes(cells, tables, monthly, stepped, ev.task_id))
     if applied:
         pd.concat(applied, ignore_index=True).to_csv(ref / "applied_bookings.csv", index=False)
     pd.DataFrame(changes, columns=["case", "object", "property", "item", "base", "value"]).to_csv(
         ref / "changes.csv", index=False
+    )
+    # Each run's settlement basis (booked capacity per licence, decision 3).
+    pd.DataFrame(basis, columns=["case", "license", "basis"]).to_csv(
+        ref / "settlement_basis.csv", index=False
     )
 
 
@@ -1787,7 +1798,7 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
             "economics.yaml",
         ):
             shutil.copyfile(out / f"ref-{studies[0].name}" / f, both / f)
-        for f in ("applied_bookings.csv", "changes.csv"):
+        for f in ("applied_bookings.csv", "changes.csv", "settlement_basis.csv"):
             rv.merge_csv([out / f"ref-{s.name}" / f for s in studies], both / f)
         m = rv.manifest(
             args.name or f"{scope.slug}: all studies",

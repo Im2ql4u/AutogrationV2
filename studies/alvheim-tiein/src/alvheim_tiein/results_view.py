@@ -31,6 +31,7 @@ REFERENCE_FILES = (
     "economics.yaml",
     "applied_bookings.csv",
     "changes.csv",
+    "settlement_basis.csv",
 )
 
 
