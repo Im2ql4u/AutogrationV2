@@ -1,5 +1,9 @@
 # Alvheim: Froskelår tie-in, bookings and optimisation – handoff, 19 Nov 2026
 
+> **24 Nov:** the Results page work is up for review: see
+> [RESULTS_REVIEW.md](RESULTS_REVIEW.md) (frontend branch `feature/results-case-against-base`,
+> and `tiein results-view` in the toolkit).
+
 From Aleksander, for Kristoffer and the agents reviewing with him. Read in this order:
 
 1. this file – where things stand and what to review;

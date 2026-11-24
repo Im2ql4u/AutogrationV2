@@ -3,6 +3,61 @@
 Newest first. Run ids are on **test** unless marked; full ids are in the toolkit's
 `data/projects/*/runs.json` and in [ISSUES.md](../ISSUES.md).
 
+## 24 Nov 2026
+
+- **Everyone better off? (pareto-w2, submitted 13:58).**
+  - On the decided basis (PV, Sm3 oe, 8 %), soften e014 already leaves every company
+    better off than M BASE, one of them only just; undiscounted (Results page, e013)
+    that company is slightly worse off. Figures in the study report (not in git).
+  - One licence (Skogul, well SK1) loses in every soften and outer case: SK1's weight is
+    1.5 today and neutral weights drop it to 1, so it loses priority when the FPSO water
+    limit binds. Pure booking plans
+    (restructure-w1) can't fix that: bookings are caps, the water limit decides.
+  - pareto-w2 runs e014 with SK1 protected (keep_sk1 e003, SK1 at 2.0 boost_sk1 e004,
+    full release keep_sk1_release e005), monthly, `no_loss: "*"` against the base.
+    Watcher logs to `studies/pareto-w2/watch.log`.
+- **Everyone better off with a settlement, no new runs.** By booked capacity, e014's
+  +205k makes Skogul's licence whole and leaves every licence at or above the base
+  (`studies/soften-w1/report/settlement.csv`). Releasing every booking (settle e008/e009) gains the same
+  in the booking period and gives it back later; half release (e014) keeps it.
+- **Results page** (local, `feature/results-compare-landing`, not pushed): base vs case
+  frame; the study's settings as ranking columns; each case's gain over time; who gains
+  and loses at any level, discounted or as produced; sharing the gain by rule; limits
+  against each run's applied bookings (map, drill-down); every input a case changed.
+  Opens the toolkit's cached runs with `RESULTS_LOCAL_DIR` and `tiein results-view`
+  (which writes changes, applied bookings, settlement basis and economics).
+
+## 20–24 Nov 2026
+
+- **Wave 1 finished** (settle, soften and restructure on 19 Nov late evening, outer
+  loop on 20 Nov 15:25). Best case per study on the monthly grid, Sm3 oe against
+  M BASE (21.94 M), split into the booking period (Jul 2026 – Sep 2027), the M3
+  window (Oct 2030 – Apr 2031) and after it:
+
+  | Study | Best case | Runs | Gain | Booking period | M3 window | After |
+  |---|---|---|---|---|---|---|
+  | soften-w1 | e014 α=0, β=0.5 | 7 of 14 | +205k (+0.9 %) | +195k | −9k | +59k |
+  | outer-w1 | e021 α=0.25, β=0.5, γ=1.1 | 11 of 30 | +172k | +204k | −86k | +31k |
+  | settle-w1 | e009 neutral weights + release | 6 of 8 | +74k | +186k | −12k | −35k |
+  | restructure-w1 | e010 R3 cap at 50 % | 4 of 10 | +19k | 0 | −11k | +32k |
+
+  - The value is in one lever: neutral weights and a partial booking release during
+    the booking period. Soften e014 leaves every company better off, so it needs no
+    settlement; full release (settle e009) leaves one company worse off.
+  - MH overstated the gains two to three times (soften +429k, outer +660k on MH). MH
+    is fine for ruling candidates out, not for ranking them (A3).
+  - Restructuring adds nothing measurable; the outer loop's liquid scale gains in the
+    booking period and loses it in the M3 window.
+  - Gains of this size (~1 %) are the same order as M3/M4 effects, so settle those
+    before more optimiser work.
+- **Autogration.** Kristoffer merged AkerBP/autogration_frontend#172 and #173 (with
+  `cf9c315`: the baseline must be a completed run) and #182 (Results post-processing:
+  Aker BP OFU factors 6.293/35.383, SI/Field units, volume-based P10/P50/P90, sales
+  profiles). His `feature/results-plot-readability` (zoom, auto-fit, legends) is open.
+- **Next on Results** (local first, on top of the readability branch): a Summary tab
+  that leads with every case against the baseline (gain, when, trust badges),
+  plain-language explanations of every measure and unit, and linked interaction.
+
 ## 19 Nov 2026
 
 - **Late: PRs for the picker and the unit fix.**
