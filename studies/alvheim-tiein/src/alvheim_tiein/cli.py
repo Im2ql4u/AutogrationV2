@@ -1710,9 +1710,11 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
             paths,
         )
         # Which field and licence each well is in, for the by-owner view.
-        entities = paths.workspace.reference_dir(scope.paths) / "entities.csv"
-        if entities.exists():
-            shutil.copyfile(entities, ref / "entities.csv")
+        # Which field and licence each well is in (by-owner view), and the discounting.
+        for f in ("entities.csv", "economics.yaml"):
+            src = paths.workspace.reference_dir(scope.paths) / f
+            if src.exists():
+                shutil.copyfile(src, ref / f)
         run = rv.StudyRuns(name, state.spec.scheme, state.evaluations)
         studies.append(run)
         files = [f"ref-{name}/{f}" for f in rv.REFERENCE_FILES if (ref / f).exists()] + extra
@@ -1737,6 +1739,7 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
             "booking_members.csv",
             "facility_limits.csv",
             "licence_shares.csv",
+            "economics.yaml",
         ):
             shutil.copyfile(out / f"ref-{studies[0].name}" / f, both / f)
         m = rv.manifest(

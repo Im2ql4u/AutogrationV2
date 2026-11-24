@@ -26,6 +26,7 @@ REFERENCE_FILES = (
     "bookings.csv",
     "facility_limits.csv",
     "licence_shares.csv",
+    "economics.yaml",
 )
 
 
