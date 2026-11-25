@@ -1771,7 +1771,15 @@ def cmd_results_view(args: argparse.Namespace, settings: Settings, paths: Paths)
                 shutil.copyfile(src, ref / f)
         # What each run changed and the bookings it applied, for the page.
         _write_run_inputs(state, sp, scope, ref, args.offline, paths.workspace)
-        run = rv.StudyRuns(name, state.spec.scheme, state.evaluations)
+        run = rv.StudyRuns(
+            name,
+            state.spec.scheme,
+            state.evaluations,
+            description=state.spec.description,
+            candidates={c.name: c.description for c in state.spec.candidates},
+            levers=tuple(state.spec.levers),
+            shortfalls={ev.id: state.no_loss_shortfalls(ev) for ev in state.evaluations},
+        )
         studies.append(run)
         files = [f"ref-{name}/{f}" for f in rv.REFERENCE_FILES if (ref / f).exists()] + extra
         m = rv.manifest(

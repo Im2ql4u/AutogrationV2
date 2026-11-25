@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,10 +43,104 @@ class StudyRuns:
     name: str
     scheme: str
     evaluations: list[Evaluation]
+    description: str = ""
+    #: Candidate name -> its description.
+    candidates: Mapping[str, str] | None = None
+    levers: tuple[Any, ...] = ()
+    #: Evaluation id -> licences worse off than the study's no-loss rule allows.
+    shortfalls: Mapping[str, Mapping[str, float]] | None = None
 
 
 def _num(v: float) -> str:
     return f"{v:g}"
+
+
+#: What each scheme tests, in words, for the page's case groups.
+SCHEME_TEXT = {
+    "soften_bookings": "Soften the bookings: weights towards equal (alpha) and bookings "
+    "partly released in the booking period (beta)",
+    "total_then_settle": "Release the bookings and let GAP maximise, then share the gain "
+    "between the licences",
+    "restructure_bookings": "Restructure the bookings: new booking plans, or a cap on Froskelår",
+    "outer": "Search over weights, booking release and future liquid bookings",
+}
+REFERENCE_GROUP = "Reference runs"
+REFERENCE_TEXT = "Today's model with Froskelår on (the base), and with Froskelår off"
+
+
+def _month(period: Any) -> str:
+    return pd.Timestamp(period).strftime("%b %Y")
+
+
+def _months(periods: Iterable[Any]) -> str:
+    ms = [_month(p) for p in sorted(periods)]
+    return ", ".join(ms) if len(ms) <= 4 else f"{', '.join(ms[:3])} and {len(ms) - 3} more"
+
+
+def check_notes(
+    ev: Evaluation,
+    base: Evaluation | None,
+    shortfalls: Mapping[str, float] | None = None,
+) -> list[str]:
+    """Why a run failed the toolkit's checks, in plain words; empty when it passed."""
+    s = ev.score
+    if s is None:
+        return []
+    out: list[str] = []
+    if shortfalls:
+        worse = ", ".join(f"{lic} −{v / 1e3:.0f}k" for lic, v in sorted(shortfalls.items()))
+        out.append(f"Breaks the study's rule that no licence may lose: {worse}")
+    if s.feasible:
+        return out
+    steps = s.violation_steps or []
+    by: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for v in steps:
+        by.setdefault((str(v.get("group")), str(v.get("phase"))), []).append(v)
+    base_steps = (base.score.violation_steps if base and base.score else None) or []
+    for (group, phase), vs in by.items():
+        worst = max(float(v.get("utilisation") or 1) for v in vs)
+        text = (
+            f"Over the {group} {phase} booking in {_months(v['period'] for v in vs)} "
+            f"(up to +{100 * (worst - 1):.0f} %)"
+        )
+        theirs = [b for b in base_steps if b.get("group") == group and b.get("phase") == phase]
+        if theirs:
+            text += f"; the base is over it too, in {_months(b['period'] for b in theirs)}"
+        out.append(text)
+    for r in s.reasons:
+        if "loses" in r:
+            amounts = re.sub(
+                r"loses (\d[\d,]*)",
+                lambda m: f"loses {int(m.group(1).replace(',', '')) / 1e3:.0f}k",
+                r,
+            )
+            out.append(f"Some licences end worse off than in the base: {amounts}")
+        elif "above a group limit" not in r:
+            out.append(r)
+    return out
+
+
+def axis_notes(levers: Iterable[Any]) -> dict[str, str]:
+    """Each setting in words, from the study's lever definitions."""
+    out = {
+        "Froskelår": "The new reservoir on or off",
+        "Candidate": "A named booking plan or setting from the study (none: the levers only)",
+    }
+    for lv in levers:
+        who = ", ".join(lv.wells) if lv.wells else None
+        if lv.kind == "weights":
+            out[lv.name] = (
+                f"Weight of {who}: " if who and len(lv.wells) <= 3 else "Well weights: "
+            ) + "1 = today, 0 = all equal (1.0), above 1 further from equal than today"
+        elif lv.kind == "release":
+            out[lv.name] = (
+                f"Bookings released in the {lv.window} period: 0 = today, 1 = up to the FPSO limit"
+            )
+        elif lv.kind == "liquid_scale":
+            out[lv.name] = "Future liquid bookings times this factor (1 = today)"
+        elif lv.kind == "well_cell":
+            out[lv.name] = f"{lv.column} of {who}"
+    return out
 
 
 def case_name(study: StudyRuns, ev: Evaluation) -> str:
@@ -103,9 +198,17 @@ def manifest(
             if not parquet.exists():
                 continue
             seen.add(ev.task_id)
+            reference = ev.base or ev.reference is not None
+            base_ev = next((e for e in s.evaluations if e.base and e.fidelity == fidelity), None)
+            notes = check_notes(ev, base_ev, (s.shortfalls or {}).get(ev.id))
             rows.append(
                 {
                     "name": case_name(s, ev),
+                    "group": REFERENCE_GROUP if reference else s.name,
+                    "description": (s.candidates or {}).get(ev.candidate or "", ""),
+                    "checks": {"passed": not notes, "notes": notes}
+                    if ev.score is not None
+                    else None,
                     "taskId": ev.task_id,
                     "status": COMPLETED,
                     "isBaseline": ev.base,
@@ -118,9 +221,18 @@ def manifest(
     cases = [
         {k: v for k, v in r.items() if k != "order"} | {"run": i + 1} for i, r in enumerate(rows)
     ]
+    groups = {REFERENCE_GROUP: REFERENCE_TEXT}
+    for s in studies:
+        text = SCHEME_TEXT.get(s.scheme, s.scheme)
+        groups[s.name] = f"{text}. {s.description}" if s.description else text
+    axes: dict[str, str] = {}
+    for s in studies:
+        axes.update(axis_notes(s.levers))
     return {
         "name": name,
         "asset": asset,
+        "groups": groups,
+        "axes": axes,
         "description": f"{len(cases)} {fidelity} runs from {', '.join(s.name for s in studies)}",
         "cases": cases,
         "files": files,

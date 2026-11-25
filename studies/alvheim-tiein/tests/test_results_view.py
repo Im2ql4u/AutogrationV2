@@ -116,3 +116,41 @@ def test_cell_changes_name_rows_and_skip_unchanged() -> None:
         ("Bookings_oil", "2026-08", 120.0, 200.0),
         ("Wells_constraints", "row 42", "", 793.1),
     ]
+
+
+def test_check_notes_say_why_a_run_failed_in_words() -> None:
+    from alvheim_tiein.optimise.study import Score
+
+    def scored(feasible: bool, steps: list[dict], reasons: tuple[str, ...] = ()) -> Evaluation:
+        e = ev("e9", "t9")
+        e.score = Score(
+            feasible=feasible, objective=1.0, reasons=list(reasons), violation_steps=steps
+        )
+        return e
+
+    over = [{"group": "Volund", "phase": "liquid", "period": "2030-09-01", "utilisation": 1.148}]
+    base = scored(True, [{"group": "Volund", "phase": "liquid", "period": "2030-10-01"}])
+    notes = rv.check_notes(scored(False, over, ("1 step(s) above a group limit",)), base)
+    assert notes == [
+        "Over the Volund liquid booking in Sep 2030 (up to +15 %); "
+        "the base is over it too, in Oct 2030"
+    ]
+    assert rv.check_notes(scored(True, []), base) == []
+    loses = rv.check_notes(scored(True, []), base, {"203": 126656.0, "919": 1837.0})
+    assert loses == ["Breaks the study's rule that no licence may lose: 203 −127k, 919 −2k"]
+
+
+def test_axis_notes_describe_levers_in_words() -> None:
+    from alvheim_tiein.levers import LeverDef
+
+    notes = rv.axis_notes(
+        [
+            LeverDef(name="alpha", kind="weights", lower=0, upper=1),
+            LeverDef(name="alpha_sk1", kind="weights", lower=0, upper=2, wells=["SK1"]),
+            LeverDef(name="beta", kind="release", lower=0, upper=1),
+        ]
+    )
+    assert notes["alpha"].startswith("Well weights: 1 = today, 0 = all equal")
+    assert notes["alpha_sk1"].startswith("Weight of SK1:")
+    assert "booking period" in notes["beta"]
+    assert notes["Froskelår"] == "The new reservoir on or off"
