@@ -18,6 +18,9 @@ Newest first. Run ids are on **test** unless marked; full ids are in the toolkit
     (ops 17, M9).
 - **PRs:** #172 and #173 merged 23 Nov (Kristoffer added "baseline must be a completed run");
   #192 (case against base) merged 1 Dec; #165 closed (registered models used instead).
+  Copilot's 7 review findings on #192 were fixed by Kristoffer in #201 (merged 1 Dec):
+  symlink escape, per-case local result URLs, asset fallback, focus-case settlement basis,
+  Unassigned owner row, basis-only persistence, menu on untitled visuals.
 
 - **Everyone better off? (pareto-w2, submitted 13:58).**
   - On the decided basis (PV, Sm3 oe, 8 %), soften e014 already leaves every company
