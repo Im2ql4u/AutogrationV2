@@ -15,12 +15,15 @@ matters, and where it is tracked. IDs refer to [ISSUES.md](../ISSUES.md) and
 3. **The Oct 2030 – Apr 2031 oscillation.** Volund shuts with Froskelår choked, or the
    reverse, month to month (±1500 Sm3/d FPSO oil), because `DPControl = CALCULATED` is set
    every step. Hysteresis, or a fixed DPControl for FL1/FL2/Volund in that window? Results
-   inside the window are not trusted until this is settled. (M3)
+   inside the window are not trusted until this is settled. It moves the best scheme by
+   only −9 k, other runs by up to ±90 k. (M3)
 4. **GAP breaking group limits.** The first step of every coarse BASE puts Tyrving oil at
    4141 against 1836 booked; monthly M BASE puts Boyla+Frosk liquid 14 % above its booking
-   in three months inside the oscillation window. Is this the optimiser's constraint
-   tolerance (`CONSTRAINT_TOL` 0.005, `STOP_ON_TARGET_OR_OPTIMISER_ERROR` 0), and can it
-   be tightened? (M4)
+   in three months inside the oscillation window. When well weights change (big study
+   wave M, M3, ops M8/M9), Boyla+Frosk liquid runs 3–14 % over for 17–26 months, and that
+   is where those runs earn almost all their gain (ROBUSTNESS.md). Is this the optimiser's
+   constraint tolerance (`CONSTRAINT_TOL` 0.005, `STOP_ON_TARGET_OR_OPTIMISER_ERROR` 0),
+   and can it be tightened? This now matters most of the model fixes. (M4)
 5. **The lift-gas result name.** Gas bookings cap total gas, lift gas included, but results
    have formation gas only. 22 candidate property names under `SolverResults[0]` return
    nothing. What is GAP's lift-gas rate called, so it can be tracked and added to
@@ -90,3 +93,11 @@ matters, and where it is tracked. IDs refer to [ISSUES.md](../ISSUES.md) and
     fix are ready. Open a frontend PR to `development` now, and push the workbench fix to
     this repo? Also, GAP reports `CumGas` in `MSm3`, while the workbench's source table
     assumes `GSm3`. Which is right for Alvheim's exports? (P10) (research/22 phases)
+24. **Runs that don't repeat.** Runs with identical inputs match exactly until Apr–Oct
+    2028 and then drift apart, by up to 0.18 M Sm3 oe over life. Is GAP/RESOLVE seeded,
+    multi-threaded or warm-started from a previous solution, and can a run be made
+    deterministic? Until then, schemes should be compared on the booking period, or only
+    when they differ by more than about 0.2 M. (M8)
+25. **Late-life shut-ins.** Ops wave 17 (fast grid) and M9 "never reopen" suggest permanent
+    shut-ins late in life add value, but both sit in the non-repeatable period and the
+    monthly runs break limits. Worth a clean, repeated test once GAP holds limits?

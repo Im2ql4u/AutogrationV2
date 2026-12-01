@@ -3,7 +3,21 @@
 Newest first. Run ids are on **test** unless marked; full ids are in the toolkit's
 `data/projects/*/runs.json` and in [ISSUES.md](../ISSUES.md).
 
-## 24 Nov 2026
+## 1 Dec 2026
+
+- **Robustness of the best result, no new runs** ([ROBUSTNESS.md](ROBUSTNESS.md)).
+  - Fetched the inputs (`/tasks/{id}/assumption-set`) of Kristoffer's 258 completed runs
+    and our 41, digested them, and scored all of his on our basis (soften-w1 spec).
+  - Repeats: three pairs have identical inputs; results match exactly until Apr–Oct 2028,
+    then end 0.003, 0.013 and 0.176 M apart (new issue M8).
+  - e014's +0.205 M is +0.195 M in the booking period (shared by every relaxing scheme,
+    +0.186 to +0.204) and ±0.1 M of payback and noise later. The oscillation window costs −9 k.
+  - Kristoffer's monthly weight and shut-in runs (+0.47 to +1.1 M) break the Boyla+Frosk
+    liquid limit 3–14 % for 17–26 months and earn +0.62 to +0.81 M in those months (M4).
+    His best run within limits is +0.15 M. Lead to test cleanly: late-life shut-ins
+    (ops 17, M9).
+- **PRs:** #172 and #173 merged 23 Nov (Kristoffer added "baseline must be a completed run");
+  #192 (case against base) merged 1 Dec; #165 closed (registered models used instead).
 
 - **Everyone better off? (pareto-w2, submitted 13:58).**
   - On the decided basis (PV, Sm3 oe, 8 %), soften e014 already leaves every company

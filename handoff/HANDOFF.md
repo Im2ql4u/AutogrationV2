@@ -1,5 +1,10 @@
 # Alvheim: Froskelår tie-in, bookings and optimisation – handoff, 19 Nov 2026
 
+> **1 Dec:** how far to trust the best result, and Kristoffer's 23–24 Nov waves scored on
+> the same basis: see [ROBUSTNESS.md](ROBUSTNESS.md). In short: +0.19 M Sm3 oe in the
+> booking period is solid; after 2028 runs don't repeat (up to ±0.18 M); the big gains in
+> the weight and shut-in waves come from GAP running Boyla+Frosk over its liquid limit (M4).
+>
 > **24 Nov:** the Results page work is up for review: see
 > [RESULTS_REVIEW.md](RESULTS_REVIEW.md) (frontend branch `feature/results-case-against-base`,
 > and `tiein results-view` in the toolkit).
